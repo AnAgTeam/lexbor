@@ -352,8 +352,6 @@ MACRO(ADD_MODULE_LIBRARY type libname version_string major)
     if(APPLE AND LEXBOR_PACK_UNICODE_MAPS AND
        ("${libname}" MATCHES "^lexbor(_static|-unicode(_static)?)?$"))
         target_compile_definitions(${libname} PRIVATE LXB_PACK_UNICODE_MAPS)
-        target_link_libraries(${libname} z)
-        set(LEXBOR_PC_PRIVATE "Libs.private: -lz")
     endif()
     if(APPLE AND LEXBOR_PACK_HTML_ENTITIES AND
        ("${libname}" MATCHES "^lexbor(_static|-html(_static)?)?$"))

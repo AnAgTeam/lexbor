@@ -30,8 +30,6 @@ package Unicode;
 
 use FindBin;
 use File::Spec::Functions;
-use IO::Compress::RawDeflate qw(rawdeflate $RawDeflateError);
-use IO::Uncompress::RawInflate qw(rawinflate $RawInflateError);
 use warnings FATAL => 'all';
 
 use constant {
@@ -979,7 +977,7 @@ sub branch {
     push @result, sprintf("%s"."if (cp < $entry->[1]) {", $space);
 
     if ($idx <= $from) {
-        push @result, sprintf("$space    return &$entries\[$table\[cp - $entry->[0]]];");
+        push @result, sprintf("$space    return &$entries\[${table}_at(cp - $entry->[0])];");
     } else {
         push @result, @{$self->branch($range, $from, $idx - 1, $ind + 1)};
     }
@@ -996,7 +994,7 @@ sub branch {
     push @result, sprintf("%s"."else if (cp >= $entry->[2]) {", $space);
 
     if ($idx == $to) {
-        push @result, sprintf("$space    return &$entries\[$table\[cp - $entry->[2]]];");
+        push @result, sprintf("$space    return &$entries\[${table}_at(cp - $entry->[2])];");
     } else {
         push @result, @{$self->branch($range, $idx + 1, $to, $ind + 1)};
     }
@@ -1006,31 +1004,52 @@ sub branch {
     return \@result;
 }
 
-# Keep maps smaller than 4 KiB directly indexable to avoid a once guard
-# and a separate DEFLATE stream for a handful of entries.
+# Deduplicate consecutive groups of 16 at the leaf and middle levels.
+sub block_layer {
+    my ($values) = @_;
+    my (%seen, @index, @blocks);
+    for (my $i = 0; $i < @$values; $i += 16) {
+        my @block = map { $values->[$_] // 0 } $i .. $i + 15;
+        my $key = join ",", @block;
+        unless (exists $seen{$key}) {
+            $seen{$key} = @blocks / 16;
+            push @blocks, @block;
+        }
+        push @index, $seen{$key};
+    }
+    return (\@index, \@blocks);
+}
+
+sub block_array {
+    my ($name, $values) = @_;
+    my $max = 0;
+    for (@$values) { $max = $_ if $_ > $max; }
+    my $width = $max <= 255 ? 8 : $max <= 65535 ? 16 : 32;
+    my @lines = ("static const uint${width}_t ${name}[] = {");
+    for (my $i = 0; $i < @$values; $i += 16) {
+        my $end = $i + 15 < $#$values ? $i + 15 : $#$values;
+        push @lines, "    " . join(", ", @$values[$i .. $end]) . ",";
+    }
+    return join "\n", @lines, "};";
+}
+
 sub packed_range {
     my ($name, $type, $indices) = @_;
-    my $raw = pack($type eq "uint16_t" ? "v*" : "V*", @$indices);
-    return undef if length($raw) < 4096;
-
-    my $compressed;
-    rawdeflate \$raw => \$compressed, Level => 9
-        or die "Cannot pack $name: $RawDeflateError";
-
-    my $restored;
-    rawinflate \$compressed => \$restored or die "Cannot unpack $name: $RawInflateError";
-    die "Invalid packed $name" unless $restored eq $raw;
-
-    my @lines = ("#ifdef LXB_UNICODE_PACKED_MAP",
-                 "static const unsigned char ${name}_deflate[] = {");
-    for (my $off = 0; $off < length($compressed); $off += 16) {
-        my @bytes = unpack("C*", substr($compressed, $off, 16));
-        push @lines, "    " . join(", ", map { sprintf("0x%02x", $_) } @bytes) . ",";
+    return undef if @$indices * ($type eq "uint16_t" ? 2 : 4) < 4096;
+    my ($blocks, $leaf) = block_layer($indices);
+    my ($top, $middle) = block_layer($blocks);
+    for my $i (0 .. $#$indices) {
+        my $m = $top->[$i >> 8];
+        my $l = $middle->[$m * 16 + (($i >> 4) & 15)];
+        die "Bad block index for $name at $i" if $leaf->[$l * 16 + ($i & 15)] != $indices->[$i];
     }
-    push @lines, "};", sprintf("LXB_UNICODE_PACKED_MAP(%s, %s, %d)",
-                                $name, $type, scalar @$indices),
-                 "#define $name (${name}_get())", "#else";
-    return join "\n", @lines;
+    return join "\n", "#ifdef LXB_PACK_UNICODE_MAPS",
+        block_array("${name}_top", $top), block_array("${name}_middle", $middle),
+        block_array("${name}_leaf", $leaf), "static inline $type",
+        "${name}_at(unsigned i)", "{",
+        "    unsigned m = ${name}_top[i >> 8];",
+        "    unsigned l = ${name}_middle[m * 16 + ((i >> 4) & 15)];",
+        "    return ${name}_leaf[l * 16 + (i & 15)];", "}", "#else";
 }
 
 sub range_data_codepoints {
@@ -1072,6 +1091,7 @@ sub range_data_codepoints {
         push @result, "{";
         push @result, @lines;
         push @result, "};";
+        push @result, "#define ${orig}_at(i) ($orig\[(i)])";
         push @result, "#endif" if defined $packed;
         push @result, "";
 
