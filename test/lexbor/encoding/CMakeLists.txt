@@ -40,3 +40,19 @@ APPEND_TESTS("lexbor_encoding_" "${TEST_LEXBOR_ENCODING_BUFFER_SOURCES}")
 
 EXECUTABLE_LIST("lexbor_encoding_" "${TEST_LEXBOR_ENCODING_SINGLE_SOURCES}" ${TEST_DEPS_LIB_NAMES})
 APPEND_TESTS("lexbor_encoding_" "${TEST_LEXBOR_ENCODING_SINGLE_SOURCES}")
+
+if(APPLE AND LEXBOR_PACK_ENCODING_MAPS AND LEXBOR_BUILD_STATIC)
+    set(encoding_src "${CMAKE_CURRENT_SOURCE_DIR}/../../../source/lexbor/encoding")
+    add_executable(lexbor_encoding_packed_maps packed_maps.c
+        "${encoding_src}/encode.c" "${encoding_src}/decode.c"
+        "${encoding_src}/multi_res.c")
+    # Keep the reference arrays independent of the lazy loader under test.
+    set_source_files_properties("${encoding_src}/multi_res.c"
+        PROPERTIES COMPILE_FLAGS "-ULXB_PACK_ENCODING_MAPS")
+    target_compile_definitions(lexbor_encoding_packed_maps PRIVATE
+        LEXBOR_STATIC LXB_PACK_ENCODING_MAPS)
+    target_link_libraries(lexbor_encoding_packed_maps ${LEXBOR_LIB_NAME_STATIC} z)
+    add_test(NAME lexbor_encoding_packed_maps COMMAND lexbor_encoding_packed_maps)
+    add_test(NAME lexbor_encoding_packed_maps_corrupt
+             COMMAND lexbor_encoding_packed_maps corrupt)
+endif()

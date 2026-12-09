@@ -49,6 +49,11 @@ message(STATUS "Project name: ${PROJECT_NAME}")
 ## Options
 #########################
 option(LEXBOR_WITHOUT_THREADS "Build without Threads" ON)
+if(APPLE)
+    option(LEXBOR_PACK_ENCODING_MAPS "Lazily inflate multibyte encoding maps in static builds" ON)
+    option(LEXBOR_PACK_HTML_ENTITIES "Lazily inflate the named HTML entity tree" ON)
+    option(LEXBOR_PACK_UNICODE_MAPS "Lazily inflate large Unicode lookup tables" ON)
+endif()
 option(LEXBOR_BUILD_SHARED "Build shared library" ON)
 option(LEXBOR_BUILD_STATIC "Build static library" ON)
 option(LEXBOR_BUILD_SEPARATELY "Build modules separately" OFF)

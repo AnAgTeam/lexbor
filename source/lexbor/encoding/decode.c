@@ -6,7 +6,7 @@
 
 #include "lexbor/encoding/decode.h"
 #include "lexbor/encoding/single.h"
-#include "lexbor/encoding/multi.h"
+#include "lexbor/encoding/multi_lookup.h"
 #include "lexbor/encoding/range.h"
 
 
@@ -206,6 +206,11 @@ lxb_status_t
 lxb_encoding_decode_big5(lxb_encoding_decode_t *ctx,
                          const lxb_char_t **data, const lxb_char_t *end)
 {
+    const lxb_codepoint_t *big5_map = LXB_ENCODING_MAP(lxb_encoding_multi_big5_map, &ctx->status);
+    if (big5_map == NULL) {
+        return ctx->status;
+    }
+
     uint32_t index;
     lxb_char_t lead, byte;
 
@@ -356,7 +361,7 @@ lxb_encoding_decode_big5(lxb_encoding_decode_t *ctx,
                 continue;
         }
 
-        ctx->codepoint = lxb_encoding_multi_big5_map[index];
+        ctx->codepoint = big5_map[index];
         if (ctx->codepoint == LXB_ENCODING_ERROR_CODEPOINT) {
             LXB_ENCODING_DECODE_FAILED(ctx->u.lead);
             continue;
@@ -372,6 +377,15 @@ lxb_status_t
 lxb_encoding_decode_euc_jp(lxb_encoding_decode_t *ctx,
                            const lxb_char_t **data, const lxb_char_t *end)
 {
+    const lxb_codepoint_t *jis0208_map = LXB_ENCODING_MAP(lxb_encoding_multi_jis0208_map, &ctx->status);
+    if (jis0208_map == NULL) {
+        return ctx->status;
+    }
+    const lxb_codepoint_t *jis0212_map = LXB_ENCODING_MAP(lxb_encoding_multi_jis0212_map, &ctx->status);
+    if (jis0212_map == NULL) {
+        return ctx->status;
+    }
+
     bool is_jis0212;
     lxb_char_t byte, lead;
 
@@ -486,7 +500,7 @@ lxb_encoding_decode_euc_jp(lxb_encoding_decode_t *ctx,
                 continue;
             }
 
-            ctx->codepoint = lxb_encoding_multi_jis0212_map[ctx->codepoint];
+            ctx->codepoint = jis0212_map[ctx->codepoint];
         }
         else {
             if ((sizeof(lxb_encoding_multi_jis0208_map)
@@ -496,7 +510,7 @@ lxb_encoding_decode_euc_jp(lxb_encoding_decode_t *ctx,
                 continue;
             }
 
-            ctx->codepoint = lxb_encoding_multi_jis0208_map[ctx->codepoint];
+            ctx->codepoint = jis0208_map[ctx->codepoint];
         }
 
         if (ctx->codepoint == LXB_ENCODING_ERROR_CODEPOINT) {
@@ -514,6 +528,11 @@ lxb_status_t
 lxb_encoding_decode_euc_kr(lxb_encoding_decode_t *ctx,
                            const lxb_char_t **data, const lxb_char_t *end)
 {
+    const lxb_codepoint_t *euc_kr_map = LXB_ENCODING_MAP(lxb_encoding_multi_euc_kr_map, &ctx->status);
+    if (euc_kr_map == NULL) {
+        return ctx->status;
+    }
+
     lxb_char_t lead, byte;
 
     ctx->status = LXB_STATUS_OK;
@@ -589,7 +608,7 @@ lxb_encoding_decode_euc_kr(lxb_encoding_decode_t *ctx,
             continue;
         }
 
-        ctx->codepoint = lxb_encoding_multi_euc_kr_map[ctx->codepoint];
+        ctx->codepoint = euc_kr_map[ctx->codepoint];
         if (ctx->codepoint == LXB_ENCODING_ERROR_CODEPOINT) {
             LXB_ENCODING_DECODE_FAILED(ctx->u.lead);
             continue;
@@ -621,6 +640,11 @@ lxb_status_t
 lxb_encoding_decode_iso_2022_jp(lxb_encoding_decode_t *ctx,
                                 const lxb_char_t **data, const lxb_char_t *end)
 {
+    const lxb_codepoint_t *jis0208_map = LXB_ENCODING_MAP(lxb_encoding_multi_jis0208_map, &ctx->status);
+    if (jis0208_map == NULL) {
+        return ctx->status;
+    }
+
 #define LXB_ENCODING_DECODE_ISO_2022_JP_OK()                                   \
     do {                                                                       \
         if (*data >= end) {                                                    \
@@ -837,7 +861,7 @@ lxb_encoding_decode_iso_2022_jp(lxb_encoding_decode_t *ctx,
                     /* Max index == (0x7E - 0x21) * 94 + 0x7E - 0x21 == 8835 */
                     ctx->codepoint = (iso->lead - 0x21) * 94 + byte - 0x21;
 
-                    ctx->codepoint = lxb_encoding_multi_jis0208_map[ctx->codepoint];
+                    ctx->codepoint = jis0208_map[ctx->codepoint];
 
                     if (ctx->codepoint != LXB_ENCODING_ERROR_CODEPOINT) {
                         LXB_ENCODING_DECODE_APPEND_WO_CHECK(ctx, ctx->codepoint);
@@ -1084,6 +1108,11 @@ lxb_status_t
 lxb_encoding_decode_shift_jis(lxb_encoding_decode_t *ctx,
                               const lxb_char_t **data, const lxb_char_t *end)
 {
+    const lxb_codepoint_t *jis0208_map = LXB_ENCODING_MAP(lxb_encoding_multi_jis0208_map, &ctx->status);
+    if (jis0208_map == NULL) {
+        return ctx->status;
+    }
+
     lxb_char_t byte, lead;
 
     ctx->status = LXB_STATUS_OK;
@@ -1188,7 +1217,7 @@ lxb_encoding_decode_shift_jis(lxb_encoding_decode_t *ctx,
             continue;
         }
 
-        ctx->codepoint = lxb_encoding_multi_jis0208_map[ctx->codepoint];
+        ctx->codepoint = jis0208_map[ctx->codepoint];
         if (ctx->codepoint == LXB_ENCODING_ERROR_CODEPOINT) {
             LXB_ENCODING_DECODE_FAILED(ctx->u.lead);
             continue;
@@ -1546,6 +1575,11 @@ lxb_status_t
 lxb_encoding_decode_gb18030(lxb_encoding_decode_t *ctx,
                             const lxb_char_t **data, const lxb_char_t *end)
 {
+    const lxb_codepoint_t *gb18030_map = LXB_ENCODING_MAP(lxb_encoding_multi_gb18030_map, &ctx->status);
+    if (gb18030_map == NULL) {
+        return ctx->status;
+    }
+
     uint32_t pointer;
     lxb_char_t first, second, third, offset;
 
@@ -1680,7 +1714,7 @@ lxb_encoding_decode_gb18030(lxb_encoding_decode_t *ctx,
             }
 
             /* Max pointer value == (0xFE - 0x81) * 190 + (0xFE - 0x41) == 23939 */
-            ctx->codepoint = lxb_encoding_multi_gb18030_map[pointer];
+            ctx->codepoint = gb18030_map[pointer];
             if (ctx->codepoint == LXB_ENCODING_ERROR_CODEPOINT) {
                 if (second < 0x80) {
                     (*data)--;
@@ -1954,6 +1988,12 @@ lxb_codepoint_t
 lxb_encoding_decode_big5_single(lxb_encoding_decode_t *ctx,
                                 const lxb_char_t **data, const lxb_char_t *end)
 {
+    const lxb_codepoint_t *big5_map = LXB_ENCODING_MAP(lxb_encoding_multi_big5_map, &ctx->status);
+    if (big5_map == NULL) {
+        return LXB_ENCODING_DECODE_ERROR;
+    }
+    ctx->status = LXB_STATUS_OK;
+
     uint32_t index;
     lxb_char_t lead, byte;
 
@@ -2040,7 +2080,7 @@ lead_state:
             goto failed;
     }
 
-    ctx->codepoint = lxb_encoding_multi_big5_map[index];
+    ctx->codepoint = big5_map[index];
     if (ctx->codepoint == LXB_ENCODING_ERROR_CODEPOINT) {
         goto failed;
     }
@@ -2062,6 +2102,16 @@ lxb_codepoint_t
 lxb_encoding_decode_euc_jp_single(lxb_encoding_decode_t *ctx,
                                  const lxb_char_t **data, const lxb_char_t *end)
 {
+    const lxb_codepoint_t *jis0208_map = LXB_ENCODING_MAP(lxb_encoding_multi_jis0208_map, &ctx->status);
+    if (jis0208_map == NULL) {
+        return LXB_ENCODING_DECODE_ERROR;
+    }
+    const lxb_codepoint_t *jis0212_map = LXB_ENCODING_MAP(lxb_encoding_multi_jis0212_map, &ctx->status);
+    if (jis0212_map == NULL) {
+        return LXB_ENCODING_DECODE_ERROR;
+    }
+    ctx->status = LXB_STATUS_OK;
+
     bool is_jis0212;
     lxb_char_t byte, lead;
 
@@ -2139,7 +2189,7 @@ lead_jis_state:
             goto failed;
         }
 
-        ctx->codepoint = lxb_encoding_multi_jis0212_map[ctx->codepoint];
+        ctx->codepoint = jis0212_map[ctx->codepoint];
     }
     else {
         if ((sizeof(lxb_encoding_multi_jis0208_map)
@@ -2148,7 +2198,7 @@ lead_jis_state:
             goto failed;
         }
 
-        ctx->codepoint = lxb_encoding_multi_jis0208_map[ctx->codepoint];
+        ctx->codepoint = jis0208_map[ctx->codepoint];
     }
 
     if (ctx->codepoint == LXB_ENCODING_ERROR_CODEPOINT) {
@@ -2170,6 +2220,12 @@ lxb_codepoint_t
 lxb_encoding_decode_euc_kr_single(lxb_encoding_decode_t *ctx,
                                  const lxb_char_t **data, const lxb_char_t *end)
 {
+    const lxb_codepoint_t *euc_kr_map = LXB_ENCODING_MAP(lxb_encoding_multi_euc_kr_map, &ctx->status);
+    if (euc_kr_map == NULL) {
+        return LXB_ENCODING_DECODE_ERROR;
+    }
+    ctx->status = LXB_STATUS_OK;
+
     lxb_char_t lead, byte;
 
     if (ctx->u.lead != 0x00) {
@@ -2211,7 +2267,7 @@ lead_state:
         goto failed;
     }
 
-    ctx->codepoint = lxb_encoding_multi_euc_kr_map[ctx->codepoint];
+    ctx->codepoint = euc_kr_map[ctx->codepoint];
     if (ctx->codepoint == LXB_ENCODING_ERROR_CODEPOINT) {
         goto failed;
     }
@@ -2249,6 +2305,12 @@ lxb_codepoint_t
 lxb_encoding_decode_iso_2022_jp_single(lxb_encoding_decode_t *ctx,
                                  const lxb_char_t **data, const lxb_char_t *end)
 {
+    const lxb_codepoint_t *jis0208_map = LXB_ENCODING_MAP(lxb_encoding_multi_jis0208_map, &ctx->status);
+    if (jis0208_map == NULL) {
+        return LXB_ENCODING_DECODE_ERROR;
+    }
+    ctx->status = LXB_STATUS_OK;
+
     lxb_char_t byte;
     lxb_encoding_ctx_2022_jp_t *iso = &ctx->u.iso_2022_jp;
 
@@ -2373,7 +2435,7 @@ lxb_encoding_decode_iso_2022_jp_single(lxb_encoding_decode_t *ctx,
                     /* Max index == (0x7E - 0x21) * 94 + 0x7E - 0x21 == 8835 */
                     ctx->codepoint = (iso->lead - 0x21) * 94 + byte - 0x21;
 
-                    return lxb_encoding_multi_jis0208_map[ctx->codepoint];
+                    return jis0208_map[ctx->codepoint];
                 }
 
                 return LXB_ENCODING_DECODE_ERROR;
@@ -2611,6 +2673,12 @@ lxb_codepoint_t
 lxb_encoding_decode_shift_jis_single(lxb_encoding_decode_t *ctx,
                                  const lxb_char_t **data, const lxb_char_t *end)
 {
+    const lxb_codepoint_t *jis0208_map = LXB_ENCODING_MAP(lxb_encoding_multi_jis0208_map, &ctx->status);
+    if (jis0208_map == NULL) {
+        return LXB_ENCODING_DECODE_ERROR;
+    }
+    ctx->status = LXB_STATUS_OK;
+
     lxb_char_t byte, lead;
 
     if (ctx->u.lead != 0x00) {
@@ -2677,7 +2745,7 @@ lead_state:
             return 0xE000 - 8836 + ctx->codepoint;
         }
 
-        ctx->codepoint = lxb_encoding_multi_jis0208_map[ctx->codepoint];
+        ctx->codepoint = jis0208_map[ctx->codepoint];
         if (ctx->codepoint == LXB_ENCODING_ERROR_CODEPOINT) {
             goto failed;
         }
@@ -3050,6 +3118,12 @@ lxb_codepoint_t
 lxb_encoding_decode_gb18030_single(lxb_encoding_decode_t *ctx,
                                  const lxb_char_t **data, const lxb_char_t *end)
 {
+    const lxb_codepoint_t *gb18030_map = LXB_ENCODING_MAP(lxb_encoding_multi_gb18030_map, &ctx->status);
+    if (gb18030_map == NULL) {
+        return LXB_ENCODING_DECODE_ERROR;
+    }
+    ctx->status = LXB_STATUS_OK;
+
     uint32_t pointer;
     lxb_char_t first, second, third, offset;
 
@@ -3135,7 +3209,7 @@ first_state:
         }
 
         /* Max pointer value == (0xFE - 0x81) * 190 + (0xFE - 0x41) == 23939 */
-        ctx->codepoint = lxb_encoding_multi_gb18030_map[pointer];
+        ctx->codepoint = gb18030_map[pointer];
         if (ctx->codepoint == LXB_ENCODING_ERROR_CODEPOINT) {
             goto failed;
         }

@@ -41,6 +41,7 @@ lxb_html_parser_init(lxb_html_parser_t *parser)
     lxb_status_t status = lxb_html_tokenizer_init(parser->tkz);
 
     if (status != LXB_STATUS_OK) {
+        parser->tkz = lxb_html_tokenizer_destroy(parser->tkz);
         return status;
     }
 

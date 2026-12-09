@@ -8,5 +8,6 @@ Description: HTML Renderer library
 Version: @PROJECT_VERSION@
 
 Libs: -L${libdir} -l@PROJECT_NAME@
+@LEXBOR_PC_PRIVATE@
 Cflags: -I${includedir}
 

@@ -8,6 +8,9 @@
 #include <inttypes.h>
 
 #include "lexbor/unicode/unicode.h"
+#if defined(LXB_PACK_UNICODE_MAPS) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+#include "lexbor/unicode/packed_map.h"
+#endif
 #include "lexbor/unicode/res.h"
 #include "lexbor/encoding/encoding.h"
 

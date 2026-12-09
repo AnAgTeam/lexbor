@@ -20,6 +20,10 @@
 #include "lexbor/core/swar.h"
 #include "lexbor/html/tokenizer/res.h"
 
+#ifdef LXB_PACK_HTML_ENTITIES
+#include "lexbor/html/tokenizer/packed_entities.h"
+#endif
+
 
 const lxb_tag_data_t *
 lxb_tag_append_lower(lexbor_hash_t *hash,

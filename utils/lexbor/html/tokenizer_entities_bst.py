@@ -1,4 +1,6 @@
 
+import struct
+import zlib
 import json
 import sys, re, os
 
@@ -12,7 +14,9 @@ def entities_bst(tmp_name, save_name, json_filename):
     print(ABS_PATH)
     index = entities_bst_load(os.path.join(ABS_PATH, json_filename))
     bst = entities_bst_create(index);
-    result = entities_bst_result("lxb_html_tokenizer_res_entities_sbst", bst)
+    name = "lxb_html_tokenizer_res_entities_sbst"
+    result = ["#ifdef LXB_PACK_HTML_ENTITIES\n", packed_entities(name, bst),
+              "#else\n", *entities_bst_result(name, bst), "#endif\n"]
 
     lxb_temp = LXB.Temp(os.path.join(ABS_PATH, tmp_name), os.path.join(ABS_PATH, save_name))
     lxb_temp.pattern_append("%%BODY%%", ''.join(result))
@@ -62,7 +66,7 @@ def entities_bst_create_layer(name, entry, index):
 
 def entities_bst_create(index):
     bst = {}
-    bst[0] = ["\0", 0, 0, 0, "NULL"]
+    bst[0] = ["\0", 0, 0, 0, None]
 
     begin = 1
     idx = end = entities_bst_create_tree(index, bst, begin)
@@ -114,9 +118,9 @@ def entities_bst_create_tree(index, bst, idx):
         assert len(index[ split[0] ]['values']) < 2, 'Double values'
 
         if len(index[ split[0] ]['values']) == 0:
-            value = "NULL"
+            value = None
         else:
-            value = '"{}"'.format(toHex(index[ split[0] ]['values'][0]['characters']))
+            value = index[split[0]]['values'][0]['characters'].encode("utf-8")
 
         #           key     , left    , right    , next, value,
         bst[inr] = [split[0], idx_left, idx_right,    0, value,
@@ -142,14 +146,33 @@ def entities_bst_create_tree(index, bst, idx):
     return idx + 1
 
 
-def toHex(s):
-    lst = []
+def c_bytes(name, data):
+    lines = ["static const unsigned char {}[] = {{".format(name)]
+    for pos in range(0, len(data), 16):
+        lines.append("    " + ", ".join("0x%02x" % v for v in data[pos:pos + 16]) + ",")
+    return "\n".join(lines + ["};\n"])
 
-    for ch in bytes(s, 'utf-8'):
-        hv = hex(ch).replace('0x', '\\\\x')
-        lst.append(hv)
 
-    return ''.join(lst)
+def packed_entities(name, bst):
+    # The string pool keeps the original NUL-terminated UTF-8 values.
+    pool = bytearray(b"\0")
+    offsets = {None: 0}
+    records = bytearray()
+    for i in range(len(bst)):
+        key, left, right, child, value = bst[i][:5]
+        if value not in offsets:
+            offsets[value] = len(pool)
+            pool.extend(value + b"\0")
+        records.extend(struct.pack("<BBHHHH", ord(key), len(value or b""),
+                                   offsets[value], left, right, child))
+
+    encoder = zlib.compressobj(9, wbits=-15)
+    packed = encoder.compress(records) + encoder.flush()
+    if zlib.decompress(packed, -15) != records:
+        raise ValueError("HTML entity DEFLATE round trip failed")
+
+    return (c_bytes(name + "_values", pool) + c_bytes(name + "_deflate", packed)
+            + "static lexbor_sbst_entry_static_t %s[%d];\n" % (name, len(bst)))
 
 
 def entities_bst_split(keys):
@@ -158,33 +181,18 @@ def entities_bst_split(keys):
 
 
 def entities_bst_result(name, bst):
-    entries = list(bst.keys());
-    entries.sort()
-
-    result = []
-    last_idx = entries.pop()
-
-    result.append("static const lexbor_sbst_entry_static_t {}[] =\n".format(name))
-    result.append("{\n\t")
-
-    for idx in entries:
-        result.append("{{0x{0:02x}, {1}, {2}, {3}, {4}, {5}}}"
-                      .format(ord(bst[idx][0]), bst[idx][4], bst[idx][4].count('\\x'),
-                              bst[idx][1], bst[idx][2],
-                              bst[idx][3]));
-
-        if int(idx) % 2 == 1:
-            result.append(",\n\t")
+    result = ["static const lexbor_sbst_entry_static_t {}[] =\n".format(name), "{\n\t"]
+    for idx in range(len(bst)):
+        key, left, right, child, value = bst[idx][:5]
+        # LXB.Temp consumes one level of backslash escaping.
+        literal = "NULL" if value is None else '"' + "".join(
+            "\\\\x%02x" % byte for byte in value) + '"'
+        result.append("{{0x{:02x}, {}, {}, {}, {}, {}}}".format(
+            ord(key), literal, len(value or b""), left, right, child))
+        if idx + 1 == len(bst):
+            result.append("\n};\n")
         else:
-            result.append(", ")
-
-    result.append("{{0x{0:02x}, {1}, {2}, {3}, {4}, {5}}}\n"
-                  .format(ord(bst[last_idx][0]), bst[last_idx][4],
-                          bst[last_idx][4].count('\\x'),
-                          bst[last_idx][1], bst[last_idx][2],
-                          bst[last_idx][3]));
-
-    result.append("};\n")
+            result.append(",\n\t" if idx % 2 else ", ")
 
     return result
 

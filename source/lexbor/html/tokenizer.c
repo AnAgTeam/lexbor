@@ -51,6 +51,13 @@ lxb_html_tokenizer_init(lxb_html_tokenizer_t *tkz)
         return LXB_STATUS_ERROR_OBJECT_IS_NULL;
     }
 
+#ifdef LXB_PACK_HTML_ENTITIES
+    status = lxb_html_tokenizer_entities_init();
+    if (status != LXB_STATUS_OK) {
+        return status;
+    }
+#endif
+
     /* mraw for templary strings or structures */
     tkz->mraw = lexbor_mraw_create();
     status = lexbor_mraw_init(tkz->mraw, 1024);

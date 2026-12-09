@@ -13,6 +13,11 @@ extern "C" {
 
 #include "lexbor/html/tokenizer.h"
 
+#ifdef LXB_PACK_HTML_ENTITIES
+lxb_status_t
+lxb_html_tokenizer_entities_init(void);
+#endif
+
 #define lxb_html_tokenizer_state_begin_set(tkz, v_data)                        \
     (tkz->begin = v_data)
 

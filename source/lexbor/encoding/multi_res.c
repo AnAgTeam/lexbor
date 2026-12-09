@@ -298307,3 +298307,28 @@ LXB_API uint16_t lxb_encoding_multi_jis0208_63785_65510_map[1725] =
     78, /* FFE5 (65509) */
 };
 
+
+#if defined(LXB_PACK_ENCODING_MAPS) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+uint16_t (*lxb_encoding_multi_big5_167_1106_map_original)[939] = &lxb_encoding_multi_big5_167_1106_map;
+uint16_t (*lxb_encoding_multi_big5_8211_40882_map_original)[32671] = &lxb_encoding_multi_big5_8211_40882_map;
+uint16_t (*lxb_encoding_multi_big5_64012_65518_map_original)[1506] = &lxb_encoding_multi_big5_64012_65518_map;
+uint16_t (*lxb_encoding_multi_big5_131210_172369_map_original)[41159] = &lxb_encoding_multi_big5_131210_172369_map;
+uint16_t (*lxb_encoding_multi_big5_194708_194727_map_original)[19] = &lxb_encoding_multi_big5_194708_194727_map;
+lxb_codepoint_t (*lxb_encoding_multi_big5_map_original)[19782] = &lxb_encoding_multi_big5_map;
+uint16_t (*lxb_encoding_multi_euc_kr_161_1106_map_original)[945] = &lxb_encoding_multi_euc_kr_161_1106_map;
+uint16_t (*lxb_encoding_multi_euc_kr_8213_13278_map_original)[5065] = &lxb_encoding_multi_euc_kr_8213_13278_map;
+uint16_t (*lxb_encoding_multi_euc_kr_19968_55204_map_original)[35236] = &lxb_encoding_multi_euc_kr_19968_55204_map;
+uint16_t (*lxb_encoding_multi_euc_kr_63744_65511_map_original)[1767] = &lxb_encoding_multi_euc_kr_63744_65511_map;
+lxb_codepoint_t (*lxb_encoding_multi_euc_kr_map_original)[23750] = &lxb_encoding_multi_euc_kr_map;
+uint16_t (*lxb_encoding_multi_gb18030_164_1106_map_original)[942] = &lxb_encoding_multi_gb18030_164_1106_map;
+uint16_t (*lxb_encoding_multi_gb18030_7743_40892_map_original)[33149] = &lxb_encoding_multi_gb18030_7743_40892_map;
+uint16_t (*lxb_encoding_multi_gb18030_57344_65510_map_original)[8166] = &lxb_encoding_multi_gb18030_57344_65510_map;
+lxb_codepoint_t (*lxb_encoding_multi_gb18030_map_original)[23940] = &lxb_encoding_multi_gb18030_map;
+lxb_codepoint_t (*lxb_encoding_multi_iso_2022_jp_katakana_map_original)[63] = &lxb_encoding_multi_iso_2022_jp_katakana_map;
+lxb_codepoint_t (*lxb_encoding_multi_jis0212_map_original)[7211] = &lxb_encoding_multi_jis0212_map;
+uint16_t (*lxb_encoding_multi_jis0208_167_1106_map_original)[939] = &lxb_encoding_multi_jis0208_167_1106_map;
+uint16_t (*lxb_encoding_multi_jis0208_8208_13262_map_original)[5054] = &lxb_encoding_multi_jis0208_8208_13262_map;
+uint16_t (*lxb_encoding_multi_jis0208_19968_40865_map_original)[20897] = &lxb_encoding_multi_jis0208_19968_40865_map;
+uint16_t (*lxb_encoding_multi_jis0208_63785_65510_map_original)[1725] = &lxb_encoding_multi_jis0208_63785_65510_map;
+lxb_codepoint_t (*lxb_encoding_multi_jis0208_map_original)[11104] = &lxb_encoding_multi_jis0208_map;
+#endif

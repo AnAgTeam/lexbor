@@ -30,6 +30,8 @@ package Unicode;
 
 use FindBin;
 use File::Spec::Functions;
+use IO::Compress::RawDeflate qw(rawdeflate $RawDeflateError);
+use IO::Uncompress::RawInflate qw(rawinflate $RawInflateError);
 use warnings FATAL => 'all';
 
 use constant {
@@ -1004,6 +1006,33 @@ sub branch {
     return \@result;
 }
 
+# Keep maps smaller than 4 KiB directly indexable to avoid a once guard
+# and a separate DEFLATE stream for a handful of entries.
+sub packed_range {
+    my ($name, $type, $indices) = @_;
+    my $raw = pack($type eq "uint16_t" ? "v*" : "V*", @$indices);
+    return undef if length($raw) < 4096;
+
+    my $compressed;
+    rawdeflate \$raw => \$compressed, Level => 9
+        or die "Cannot pack $name: $RawDeflateError";
+
+    my $restored;
+    rawinflate \$compressed => \$restored or die "Cannot unpack $name: $RawInflateError";
+    die "Invalid packed $name" unless $restored eq $raw;
+
+    my @lines = ("#ifdef LXB_UNICODE_PACKED_MAP",
+                 "static const unsigned char ${name}_deflate[] = {");
+    for (my $off = 0; $off < length($compressed); $off += 16) {
+        my @bytes = unpack("C*", substr($compressed, $off, 16));
+        push @lines, "    " . join(", ", map { sprintf("0x%02x", $_) } @bytes) . ",";
+    }
+    push @lines, "};", sprintf("LXB_UNICODE_PACKED_MAP(%s, %s, %d)",
+                                $name, $type, scalar @$indices),
+                 "#define $name (${name}_get())", "#else";
+    return join "\n", @lines;
+}
+
 sub range_data_codepoints {
     my ($self, $range, $sub, $name) = @_;
     my ($num, $from, $to, $dif, $uint, $orig, $sum, $size, @result, @lines);
@@ -1022,9 +1051,12 @@ sub range_data_codepoints {
 
         print sprintf("    %8u -> %8u: %8u ($uint) ($orig)", $from, $to, $dif), "\n";
 
+        my @indices;
         foreach my $cp ($from..$to) {
+            my $index = $sub->($cp, $uint, $entry->[0], $entry->[1]);
+            push @indices, $index;
             push @lines, sprintf("    %s, /* %04X (%u) */",
-                                 $sub->($cp, $uint, $entry->[0], $entry->[1]),
+                                 $index,
                                  $cp, $cp);
         }
 
@@ -1034,10 +1066,14 @@ sub range_data_codepoints {
         $size += ($uint eq "uint16_t") ? $num * 2 : $num * 4;
 
         push @result, sprintf("/* From: %04X; To: %04X */", $from, $to);
+        my $packed = packed_range($orig, $uint, \@indices);
+        push @result, $packed if defined $packed;
         push @result, "static const $uint $orig\[". scalar @lines ."] =";
         push @result, "{";
         push @result, @lines;
-        push @result, "};\n";
+        push @result, "};";
+        push @result, "#endif" if defined $packed;
+        push @result, "";
 
         @lines = ();
     }
