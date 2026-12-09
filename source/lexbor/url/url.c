@@ -534,7 +534,7 @@ static lxb_status_t
 lxb_url_parse_basic_h(lxb_url_parser_t *parser, lxb_url_t *url,
                       const lxb_url_t *base_url,
                       const lxb_char_t *data, size_t length,
-                      lxb_url_state_t override_state, lxb_encoding_t encoding);
+                      lxb_url_state_t override_state, const lxb_encoding_data_t *enc);
 
 static const lxb_char_t *
 lxb_url_path_fast_path(lxb_url_parser_t *parser, lxb_url_t *url,
@@ -1256,20 +1256,14 @@ lxb_url_cannot_have_user_pass_port(lxb_url_t *url)
     || url->scheme.type == LXB_URL_SCHEMEL_TYPE_FILE;
 }
 
-lxb_url_t *
-lxb_url_parse(lxb_url_parser_t *parser, const lxb_url_t *base_url,
-              const lxb_char_t *data, size_t length)
-{
-    (void) lxb_url_parse_basic(parser, NULL, base_url, data, length,
-                               LXB_URL_STATE__UNDEF, LXB_ENCODING_AUTO);
-    return parser->url;
-}
+/* UTF-8 percent encoding has its own implementation and needs no codec callbacks. */
+static const lxb_encoding_data_t lxb_url_utf8 = {.encoding = LXB_ENCODING_UTF_8};
 
-lxb_status_t
-lxb_url_parse_basic(lxb_url_parser_t *parser, lxb_url_t *url,
+static lxb_status_t
+lxb_url_parse_with_encoding(lxb_url_parser_t *parser, lxb_url_t *url,
                     const lxb_url_t *base_url,
                     const lxb_char_t *data, size_t length,
-                    lxb_url_state_t override_state, lxb_encoding_t encoding)
+                    lxb_url_state_t override_state, const lxb_encoding_data_t *encoding)
 {
     lxb_status_t status;
 
@@ -1286,11 +1280,36 @@ lxb_url_parse_basic(lxb_url_parser_t *parser, lxb_url_t *url,
     return LXB_STATUS_OK;
 }
 
+lxb_url_t *
+lxb_url_parse(lxb_url_parser_t *parser, const lxb_url_t *base_url,
+              const lxb_char_t *data, size_t length)
+{
+    (void) lxb_url_parse_with_encoding(parser, NULL, base_url, data, length,
+                                       LXB_URL_STATE__UNDEF, &lxb_url_utf8);
+    return parser->url;
+}
+
+lxb_status_t
+lxb_url_parse_basic(lxb_url_parser_t *parser, lxb_url_t *url,
+                    const lxb_url_t *base_url,
+                    const lxb_char_t *data, size_t length,
+                    lxb_url_state_t override_state, lxb_encoding_t encoding)
+{
+    const lxb_encoding_data_t *enc = &lxb_url_utf8;
+    if (encoding > LXB_ENCODING_UNDEFINED && encoding != LXB_ENCODING_UTF_16BE
+        && encoding != LXB_ENCODING_UTF_16LE && encoding != LXB_ENCODING_UTF_8)
+    {
+        enc = lxb_encoding_data(encoding);
+    }
+    return lxb_url_parse_with_encoding(parser, url, base_url, data, length,
+                                       override_state, enc);
+}
+
 static lxb_status_t
 lxb_url_parse_basic_h(lxb_url_parser_t *parser, lxb_url_t *url,
                       const lxb_url_t *base_url,
                       const lxb_char_t *data, size_t length,
-                      lxb_url_state_t override_state, lxb_encoding_t encoding)
+                      lxb_url_state_t override_state, const lxb_encoding_data_t *enc)
 {
     bool at_sign, inside_bracket;
     size_t len;
@@ -1303,7 +1322,6 @@ lxb_url_parse_basic_h(lxb_url_parser_t *parser, lxb_url_t *url,
     lxb_codepoint_t cp;
     lxb_url_map_type_t map_type;
     const lxb_url_scheme_data_t *schm;
-    const lxb_encoding_data_t *enc;
     lxb_url_host_opt_t opt;
 
     static const lexbor_str_t mp_str = lexbor_str("");
@@ -1341,14 +1359,6 @@ lxb_url_parse_basic_h(lxb_url_parser_t *parser, lxb_url_t *url,
         state = override_state;
     }
 
-    if (encoding <= LXB_ENCODING_UNDEFINED
-        || encoding == LXB_ENCODING_UTF_16BE
-        || encoding == LXB_ENCODING_UTF_16LE)
-    {
-        encoding = LXB_ENCODING_UTF_8;
-    }
-
-    enc = lxb_encoding_data(encoding);
     if (enc == NULL) {
         lxb_url_parse_return(orig_data, buf, LXB_STATUS_ERROR_WRONG_ARGS);
     }
@@ -2358,17 +2368,12 @@ again:
         break;
 
     case LXB_URL_STATE_QUERY_STATE:
-        if (encoding != LXB_ENCODING_UTF_8
+        if (enc->encoding != LXB_ENCODING_UTF_8
             && (!lxb_url_is_special(url)
                 || schm->type == LXB_URL_SCHEMEL_TYPE_WS
                 || schm->type == LXB_URL_SCHEMEL_TYPE_WSS))
         {
-            encoding = LXB_ENCODING_UTF_8;
-
-            enc = lxb_encoding_data(encoding);
-            if (enc == NULL) {
-                lxb_url_parse_return(orig_data, buf, LXB_STATUS_ERROR_WRONG_ARGS);
-            }
+            enc = &lxb_url_utf8;
         }
 
         begin = p;
@@ -4207,7 +4212,7 @@ lxb_url_api_href_set(lxb_url_t *url, lxb_url_parser_t *parser,
     parser->mraw = url->mraw;
 
     status = lxb_url_parse_basic_h(parser, NULL, NULL, href, length,
-                                   LXB_URL_STATE__UNDEF, LXB_ENCODING_AUTO);
+                                   LXB_URL_STATE__UNDEF, &lxb_url_utf8);
 
     parser->mraw = origin_mraw;
 
@@ -4250,7 +4255,7 @@ lxb_url_api_protocol_set(lxb_url_t *url, lxb_url_parser_t *parser,
 
     status = lxb_url_parse_basic_h(parser, url, NULL, protocol, length,
                                    LXB_URL_STATE_SCHEME_START_STATE,
-                                   LXB_ENCODING_AUTO);
+                                   &lxb_url_utf8);
 
     if (parser == &self_parser) {
         lxb_url_parser_destroy(parser, false);
@@ -4348,7 +4353,7 @@ lxb_url_host_set_h(lxb_url_t *url, lxb_url_parser_t *parser,
     memset(&url->host, 0x00, sizeof(lxb_url_host_t));
 
     status = lxb_url_parse_basic_h(parser, url, NULL, host, length,
-                                   override_state, LXB_ENCODING_AUTO);
+                                   override_state, &lxb_url_utf8);
 
     if (parser == &self_parser) {
         lxb_url_parser_destroy(parser, false);
@@ -4399,7 +4404,7 @@ lxb_url_api_port_set(lxb_url_t *url, lxb_url_parser_t *parser,
     }
 
     status = lxb_url_parse_basic_h(parser, url, NULL, port, length,
-                                   LXB_URL_STATE_PORT_STATE, LXB_ENCODING_AUTO);
+                                   LXB_URL_STATE_PORT_STATE, &lxb_url_utf8);
 
     if (parser == &self_parser) {
         lxb_url_parser_destroy(parser, false);
@@ -4438,7 +4443,7 @@ lxb_url_api_pathname_set(lxb_url_t *url, lxb_url_parser_t *parser,
 
     status = lxb_url_parse_basic_h(parser, url, NULL, pathname, length,
                                    LXB_URL_STATE_PATH_START_STATE,
-                                   LXB_ENCODING_AUTO);
+                                   &lxb_url_utf8);
 
     if (parser == &self_parser) {
         lxb_url_parser_destroy(parser, false);
@@ -4478,7 +4483,7 @@ lxb_url_api_search_set(lxb_url_t *url, lxb_url_parser_t *parser,
 
     status = lxb_url_parse_basic_h(parser, url, NULL, search, length,
                                    LXB_URL_STATE_QUERY_STATE,
-                                   LXB_ENCODING_AUTO);
+                                   &lxb_url_utf8);
 
     if (parser == &self_parser) {
         lxb_url_parser_destroy(parser, false);
@@ -4518,7 +4523,7 @@ lxb_url_api_hash_set(lxb_url_t *url, lxb_url_parser_t *parser,
 
     status = lxb_url_parse_basic_h(parser, url, NULL, hash, length,
                                    LXB_URL_STATE_FRAGMENT_STATE,
-                                   LXB_ENCODING_AUTO);
+                                   &lxb_url_utf8);
 
     if (parser == &self_parser) {
         lxb_url_parser_destroy(parser, false);
